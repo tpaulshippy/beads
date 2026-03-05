@@ -101,6 +101,15 @@ func (t *Tracker) FetchIssues(ctx context.Context, opts tracker.FetchOptions) ([
 		jql += " AND statusCategory = Done"
 	}
 
+	// Assignee filter
+	if opts.Assignee != "" {
+		if opts.Assignee == "me" {
+			jql += " AND assignee = currentUser()"
+		} else {
+			jql += fmt.Sprintf(" AND assignee = %q", opts.Assignee)
+		}
+	}
+
 	// Incremental sync
 	if opts.Since != nil {
 		jql += fmt.Sprintf(" AND updated >= %q", opts.Since.Format("2006-01-02 15:04"))

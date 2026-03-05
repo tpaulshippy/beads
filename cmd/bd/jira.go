@@ -48,16 +48,22 @@ Modes:
   --push         Export issues from beads to Jira
   (no flags)     Bidirectional sync: pull then push, with conflict resolution
 
+Filtering:
+  --state "open"           Filter by state: open, closed, all (default: all)
+  --assignee "me"          Filter by assignee: 'me' for current user
+  --assignee "user@ex.com" Filter by specific user email or username
+
 Conflict Resolution:
   By default, newer timestamp wins. Override with:
   --prefer-local   Always prefer local beads version
   --prefer-jira    Always prefer Jira version
 
 Examples:
-  bd jira sync --pull                # Import from Jira
-  bd jira sync --push --create-only  # Push new issues only
-  bd jira sync --dry-run             # Preview without changes
-  bd jira sync --prefer-local        # Bidirectional, local wins`,
+  bd jira sync --pull                         # Import from Jira
+  bd jira sync --pull --assignee me           # Import issues assigned to me
+  bd jira sync --push --create-only           # Push new issues only
+  bd jira sync --dry-run                      # Preview without changes
+  bd jira sync --prefer-local                 # Bidirectional, local wins`,
 	Run: runJiraSync,
 }
 
@@ -80,6 +86,7 @@ func init() {
 	jiraSyncCmd.Flags().Bool("prefer-jira", false, "Prefer Jira version on conflicts")
 	jiraSyncCmd.Flags().Bool("create-only", false, "Only create new issues, don't update existing")
 	jiraSyncCmd.Flags().String("state", "all", "Issue state to sync: open, closed, all")
+	jiraSyncCmd.Flags().String("assignee", "", "Filter by assignee: 'me' for current user, or specific email/username")
 
 	jiraCmd.AddCommand(jiraSyncCmd)
 	jiraCmd.AddCommand(jiraStatusCmd)
@@ -94,6 +101,7 @@ func runJiraSync(cmd *cobra.Command, args []string) {
 	preferJira, _ := cmd.Flags().GetBool("prefer-jira")
 	createOnly, _ := cmd.Flags().GetBool("create-only")
 	state, _ := cmd.Flags().GetString("state")
+	assignee, _ := cmd.Flags().GetString("assignee")
 
 	if !dryRun {
 		CheckReadonly("jira sync")
@@ -134,6 +142,7 @@ func runJiraSync(cmd *cobra.Command, args []string) {
 		DryRun:     dryRun,
 		CreateOnly: createOnly,
 		State:      state,
+		Assignee:   assignee,
 	}
 
 	// Map conflict resolution

@@ -57,6 +57,9 @@ type FetchOptions struct {
 	// State filter: "open", "closed", or "all" (default)
 	State string
 
+	// Assignee filter: "me" for current user, or specific email/username
+	Assignee string
+
 	// Incremental sync: only fetch issues updated since this time.
 	Since *time.Time
 
@@ -76,6 +79,8 @@ type SyncOptions struct {
 	CreateOnly bool
 	// State filters issues: "open", "closed", or "all".
 	State string
+	// Assignee filters by assignee: "me" for current user, or specific email/username.
+	Assignee string
 	// ConflictResolution specifies how to handle bidirectional conflicts.
 	ConflictResolution ConflictResolution
 	// TypeFilter limits which issue types are synced (empty = all).

@@ -264,7 +264,7 @@ func (e *Engine) doPull(ctx context.Context, opts SyncOptions) (*PullStats, erro
 	stats := &PullStats{}
 
 	// Determine if incremental sync is possible
-	fetchOpts := FetchOptions{State: opts.State}
+	fetchOpts := FetchOptions{State: opts.State, Assignee: opts.Assignee}
 	var lastSync *time.Time
 	key := e.Tracker.ConfigPrefix() + ".last_sync"
 	if lastSyncStr, err := e.Store.GetConfig(ctx, key); err == nil && lastSyncStr != "" {
