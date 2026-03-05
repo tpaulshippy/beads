@@ -443,7 +443,25 @@ func (e *Engine) doPush(ctx context.Context, opts SyncOptions, skipIDs, forceIDs
 				e.msg("[dry-run] Would create in %s: %s", e.Tracker.DisplayName(), issue.Title)
 				stats.Created++
 			} else {
-				e.msg("[dry-run] Would update in %s: %s", e.Tracker.DisplayName(), issue.Title)
+				// Fetch external issue to show what would change
+				extID := e.Tracker.ExtractIdentifier(extRef)
+				if extID != "" {
+					if extIssue, err := e.Tracker.FetchIssue(ctx, extID); err == nil && extIssue != nil {
+						diffs := e.computeFieldDiff(issue, extIssue)
+						if len(diffs) > 0 {
+							e.msg("[dry-run] Would update in %s: %s", e.Tracker.DisplayName(), issue.Title)
+							for _, diff := range diffs {
+								e.msg("  └─ %s", diff)
+							}
+						} else {
+							e.msg("[dry-run] No changes needed for %s (content identical)", issue.Title)
+						}
+					} else {
+						e.msg("[dry-run] Would update in %s: %s", e.Tracker.DisplayName(), issue.Title)
+					}
+				} else {
+					e.msg("[dry-run] Would update in %s: %s", e.Tracker.DisplayName(), issue.Title)
+				}
 				stats.Updated++
 			}
 			continue
@@ -663,4 +681,75 @@ func (e *Engine) warn(format string, args ...interface{}) {
 	if e.OnWarning != nil {
 		e.OnWarning(fmt.Sprintf(format, args...))
 	}
+}
+
+// computeFieldDiff compares local and remote issues and returns a description of changes.
+// Returns a slice of field changes, e.g., ["Status: Todo → In Progress", "Priority: 2 → 1"]
+func (e *Engine) computeFieldDiff(local *types.Issue, remote *TrackerIssue) []string {
+	var diffs []string
+
+	// Compare title
+	if local.Title != remote.Title {
+		diffs = append(diffs, fmt.Sprintf("Title: %q → %q", remote.Title, local.Title))
+	}
+
+	// Compare description
+	if local.Description != remote.Description {
+		// Truncate for readability
+		localDesc := local.Description
+		if len(localDesc) > 50 {
+			localDesc = localDesc[:50] + "..."
+		}
+		remoteDesc := remote.Description
+		if len(remoteDesc) > 50 {
+			remoteDesc = remoteDesc[:50] + "..."
+		}
+		diffs = append(diffs, fmt.Sprintf("Description: %q → %q", remoteDesc, localDesc))
+	}
+
+	// Compare status
+	if fmt.Sprint(local.Status) != fmt.Sprint(remote.State) {
+		diffs = append(diffs, fmt.Sprintf("Status: %v → %v", remote.State, local.Status))
+	}
+
+	// Compare priority
+	if local.Priority != 0 {
+		remotePriority := 2 // default
+		if remote.Priority > 0 {
+			remotePriority = remote.Priority
+		}
+		if remotePriority != local.Priority {
+			diffs = append(diffs, fmt.Sprintf("Priority: %d → %d", remotePriority, local.Priority))
+		}
+	}
+
+	// Compare assignee
+	if local.Assignee != remote.Assignee {
+		diffs = append(diffs, fmt.Sprintf("Assignee: %q → %q", remote.Assignee, local.Assignee))
+	}
+
+	// Compare labels
+	if len(local.Labels) != len(remote.Labels) || !labelsEqual(local.Labels, remote.Labels) {
+		diffs = append(diffs, fmt.Sprintf("Labels: %v → %v", remote.Labels, local.Labels))
+	}
+
+	// Compare timestamps (if significant difference)
+	if !local.UpdatedAt.Equal(remote.UpdatedAt) {
+		diffs = append(diffs, fmt.Sprintf("UpdatedAt: %s → %s", remote.UpdatedAt.Format("2006-01-02 15:04"), local.UpdatedAt.Format("2006-01-02 15:04")))
+	}
+
+	return diffs
+}
+
+// labelsEqual compares two label slices for equality
+func labelsEqual(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
 }
